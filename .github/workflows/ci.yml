@@ -24,7 +24,6 @@ jobs:
           npm pack --dry-run --json > pack.json
           node -e "const f=JSON.parse(require('fs').readFileSync('pack.json'))[0].files.map(x=>x.path);const bad=f.filter(p=>/^(src|test|scripts)\//.test(p)||p.endsWith('.map'));if(bad.length){console.error('unexpected files',bad);process.exit(1)}for(const need of ['LICENSE','README.md','CHANGELOG.md','SECURITY.md','package.json']){if(!f.includes(need)){console.error('missing',need);process.exit(1)}}console.log(f.length,'files')"
   consumer:
-    # The real tarball installed into a clean application with its own dependency tree.
     needs: verify
     runs-on: ubuntu-latest
     permissions: { contents: read }

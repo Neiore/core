@@ -4,18 +4,17 @@
 //
 // 1. `npm pack` the Neiore package into a temporary directory.
 // 2. Create an empty consumer project there (own package.json, own lockfile, own node_modules).
-// 3. Phase A - the one-command promise: install ONLY the tarball and prove the required peers
+// 3. Phase A - the one-command promise: install the Neiore package and prove the required peers
 //    (@nestjs/common, @nestjs/core, @nestjs/passport, passport, @casl/ability, reflect-metadata, rxjs)
 //    arrive by themselves, once each.
 // 4. Phase B - a real Nest host: install the host-owned packages (Nest of the requested major, the HTTP
-//    platform, TypeScript, @types/node) next to the tarball, check the installed Nest major and that no
+//    platform, TypeScript, @types/node) next to the Neiore package, check the installed Nest major and that no
 //    framework singleton is duplicated.
 // 5. Compile scripts/consumer-app with the consumer's own TypeScript, then run it on the current Node:
 //    forRoot and forRootAsync applications answering real HTTP requests (authentication, authorization,
 //    class-based custom strategy, refresh tokens, shutdown) plus the public-API / exports-map checks.
 //
 // No workspace aliases, no TypeScript path mappings and no repository imports are used: the consumer
-// only knows the tarball. Nothing is published.
 import { execFileSync } from 'node:child_process';
 import {
   cpSync,

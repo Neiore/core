@@ -1,5 +1,5 @@
 /**
- * A real consumer of the INSTALLED @neiore/core tarball (no workspace links, no path aliases, no
+ * A real consumer of the INSTALLED @neiore/core (no workspace links, no path aliases, no
  * repository imports). It is compiled and run by scripts/consumer-check.mjs in a clean directory.
  */
 import 'reflect-metadata';

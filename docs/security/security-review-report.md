@@ -59,7 +59,7 @@ Resource resolution is application-supplied. Core does not interpret loader resu
 
 ## 10. Dependency analysis
 
-`npm audit`, production dependencies only: **0 vulnerabilities** (44 packages). Full tree including dev tooling: **1 critical and 14 high**, all in development-only chains (the release tooling and its transitive packages). They are not part of the published tarball.
+`npm audit`, production dependencies only: **0 vulnerabilities** (44 packages). Full tree including dev tooling: **1 critical and 14 high**, all in development-only chains (the release tooling and its transitive packages). They are not part of the published package.
 
 ## 11. Static analysis
 
@@ -67,7 +67,7 @@ Semgrep (9 local rules: dynamic code execution, child processes, `ignoreExpirati
 
 ## 12. Secret scanning
 
-detect-secrets: findings limited to test fixtures and documentation placeholders (reviewed manually). No real credential found. The packed tarball contains no `.env`, tests or source maps.
+detect-secrets: findings limited to test fixtures and documentation placeholders (reviewed manually). No real credential found. The published package contains no `.env`, tests or source maps.
 
 ## 13. SBOM
 
