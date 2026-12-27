@@ -25,8 +25,8 @@ jobs:
       - run: npm ci
       - run: npm run build
         env:
-          DOCS_URL: https://bsachref.github.io
-          DOCS_BASE_URL: /neiore/
+          DOCS_URL: https://neiore.github.io
+          DOCS_BASE_URL: /core/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: docs-site/build
