@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 const packageDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const remote = process.env.CORE_GIT_REMOTE || 'origin';
-const expectedUrl = 'git@github.com:bsachref/neiore.git';
+const expectedUrl = 'git@github.com:neiore/core.git';
 
 const run = (args, options = {}) =>
   execFileSync('git', args, {
