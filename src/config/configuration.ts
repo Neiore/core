@@ -47,7 +47,8 @@ export interface JwtTokenConfig {
   secret: string;
   expiresIn?: string | number;
   /**
-   * Refresh tokens only: absolute session lifetime. Rotation never extends a session beyond it.
+   * Refresh tokens only: absolute session lifetime.
+   * Rotation never extends a session beyond it.
    * Default `30d`.
    */
   absoluteExpiresIn?: string | number;
