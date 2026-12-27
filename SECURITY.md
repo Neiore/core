@@ -9,7 +9,7 @@ Older versions are not patched; move to the current release.
 
 **Please do not open a public issue for a security problem.**
 
-Use GitHub private vulnerability reporting for this repository: <https://github.com/bsachref/neiore/security/advisories/new>.
+Use GitHub private vulnerability reporting for this repository: <https://github.com/neiore/core/security/advisories/new>.
 
 Please include the affected version, a description, reproduction steps or a proof of concept, the impact you expect and any suggested fix.
 Do not include real credentials or personal data.

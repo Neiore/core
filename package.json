@@ -156,10 +156,10 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/bsachref/neiore.git"
+    "url": "git+https://github.com/neiore/core.git"
   },
-  "homepage": "https://github.com/bsachref/neiore#readme",
+  "homepage": "https://github.com/neiore/core#readme",
   "bugs": {
-    "url": "https://github.com/bsachref/neiore/issues"
+    "url": "https://github.com/neiore/core/issues"
   }
 }

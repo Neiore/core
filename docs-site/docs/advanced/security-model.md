@@ -38,6 +38,6 @@ This describes technical controls. It is not a certification or a compliance cla
 
 ## Reporting a vulnerability
 
-Do not open a public issue. Follow [SECURITY.md](https://github.com/bsachref/neiore/blob/main/SECURITY.md).
+Do not open a public issue. Follow [SECURITY.md](https://github.com/neiore/core/blob/main/SECURITY.md).
 
 Background reading: [RFC 8725, JWT best current practices](https://datatracker.ietf.org/doc/html/rfc8725) and the [OWASP Top 10](https://owasp.org/www-project-top-ten/).

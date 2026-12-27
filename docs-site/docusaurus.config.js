@@ -41,7 +41,7 @@ module.exports = {
         { to: '/docs/authentication/overview', label: 'Authentication', position: 'left' },
         { to: '/docs/authorization/overview', label: 'Authorization', position: 'left' },
         { to: '/docs/reference/configuration', label: 'Reference', position: 'left' },
-        { href: 'https://github.com/bsachref/neiore', label: 'GitHub', position: 'right' },
+        { href: 'https://github.com/neiore/core', label: 'GitHub', position: 'right' },
       ],
     },
     footer: {
@@ -66,8 +66,8 @@ module.exports = {
         {
           title: 'Project',
           items: [
-            { label: 'Source', href: 'https://github.com/bsachref/neiore' },
-            { label: 'Issues', href: 'https://github.com/bsachref/neiore/issues' },
+            { label: 'Source', href: 'https://github.com/neiore/core' },
+            { label: 'Issues', href: 'https://github.com/neiore/core/issues' },
           ],
         },
       ],
