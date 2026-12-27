@@ -1,0 +1,7 @@
+
+blank_issues_enabled: false
+
+contact_links:
+  - name: Neiore Documentation
+    url: https://bsachref.github.io/neiore/
+    about: Read the official documentation before opening an issue.

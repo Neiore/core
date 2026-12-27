@@ -1,0 +1,102 @@
+
+name: Feature Request
+description: Propose an improvement or new capability for Neiore.
+title: "[Feature]: "
+labels:
+  - enhancement
+
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for proposing an improvement to Neiore.
+
+        Feature requests should align with the project's architecture
+        and the scope of the open-source package.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem Statement
+      description: What problem are you trying to solve?
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed Solution
+      description: Describe the functionality you would like to see.
+    validations:
+      required: true
+
+  - type: textarea
+    id: use-case
+    attributes:
+      label: Use Case
+      description: Explain how this feature would be used in a real application.
+    validations:
+      required: true
+
+  - type: textarea
+    id: example
+    attributes:
+      label: Proposed API or Code Example
+      description: Show how developers could use this feature.
+      render: typescript
+
+  - type: dropdown
+    id: component
+    attributes:
+      label: Target Component
+      multiple: true
+      options:
+        - Authentication
+        - Authorization
+        - Token Management
+        - UserResolver
+        - Passport Integration
+        - Guards
+        - Policies
+        - Configuration
+        - Developer Experience
+        - Documentation
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives Considered
+      description: Describe any alternative solutions you have considered.
+
+  - type: dropdown
+    id: compatibility
+    attributes:
+      label: Backward Compatibility
+      options:
+        - Fully backward compatible
+        - May introduce breaking changes
+        - Requires breaking changes
+        - Unknown
+    validations:
+      required: true
+
+  - type: textarea
+    id: additional
+    attributes:
+      label: Additional Context
+      description: Add any relevant references or information.
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Confirmation
+      options:
+        - label: I searched existing issues and feature requests.
+          required: true
+        - label: This proposal respects the database-agnostic architecture.
+          required: true
+        - label: This proposal aligns with the scope of Neiore.
+          required: true

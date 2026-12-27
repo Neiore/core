@@ -1,0 +1,115 @@
+
+name: Bug Report
+description: Report a bug or unexpected behavior in Neiore.
+title: "[Bug]: "
+labels:
+  - bug
+
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting a bug in Neiore.
+
+        Please provide enough information to reproduce the issue.
+        Do not include passwords, tokens, credentials, or sensitive data.
+
+        For security vulnerabilities, please report them privately
+        instead of opening a public issue.
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Bug Description
+      description: Describe the problem clearly.
+      placeholder: What happened?
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to Reproduce
+      description: Provide the steps required to reproduce the issue.
+      placeholder: |
+        1. Configure Neiore...
+        2. Call the endpoint...
+        3. Observe the unexpected behavior...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected Behavior
+      description: What did you expect to happen?
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual Behavior
+      description: What happened instead?
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Provide your environment information.
+      value: |
+        - Neiore version:
+        - NestJS version:
+        - Node.js version:
+        - TypeScript version:
+        - Package manager:
+        - Operating system:
+    validations:
+      required: true
+
+  - type: textarea
+    id: code
+    attributes:
+      label: Minimal Reproduction
+      description: Provide a minimal code example or repository.
+      render: typescript
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant Logs
+      description: Remove all sensitive information before submitting.
+      render: shell
+
+  - type: dropdown
+    id: component
+    attributes:
+      label: Affected Component
+      multiple: true
+      options:
+        - Authentication
+        - Authorization
+        - Token Management
+        - UserResolver
+        - Passport Integration
+        - Guards
+        - Policies
+        - Configuration
+        - Documentation
+        - Other
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Confirmation
+      options:
+        - label: I searched existing issues.
+          required: true
+        - label: I removed sensitive information.
+          required: true
+        - label: I provided sufficient reproduction details.
+          required: true
