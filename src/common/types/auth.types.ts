@@ -11,7 +11,7 @@ export interface AuthRequest {
   headers?: Record<string, unknown>;
   // `any` is deliberate: TypeScript only lets framework request types (Express `Request`, ...)
   // satisfy an index signature when its value type is `any`. With `unknown`, passing `req` to
-  // the library, or typing a TenantResolver with `Request`, no longer compiles.
+  // the library no longer compiles.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   [key: string]: any;
 }
@@ -23,9 +23,9 @@ export type ClassType = abstract new (...args: never[]) => object;
  * JWT payload interface
  */
 /**
- * Optional persistence adapter for refresh-token rotation and revocation. Implement `consume`
- * atomically (for example with a database transaction or Redis GETDEL) so a token can be used
- * for refresh only once across all application instances.
+ * Optional storage contract (implemented by your application) for refresh-token rotation and revocation. Implement `consume`
+ * atomically (a single compare-and-set / delete-and-return operation in your storage) so a token
+ * can be used for refresh only once across all application instances.
  */
 export interface RefreshTokenStore {
   /** Persist a newly issued token. `familyId` groups all tokens rotated from one login. */
@@ -68,7 +68,7 @@ export interface AuthenticatedUser {
 /**
  * Authentication strategy enum
  */
-export enum AuthStrategy {
+export enum NeioreAuthStrategy {
   JWT = 'jwt',
   CUSTOM = 'custom',
 }
@@ -110,7 +110,6 @@ export interface AuthorizationContext<TUser = AuthenticatedUser, TResource = unk
   action?: string;
   subject?: unknown;
   ability?: unknown;
-  tenant?: string;
 }
 
 /**
@@ -138,29 +137,4 @@ export interface AuthorizationRule {
 export interface AuthorizationOptions extends AuthorizationRule {
   anyOf?: AuthorizationRule[];
   allOf?: AuthorizationRule[];
-}
-
-/**
- * Base OAuth profile interface
- */
-export interface OAuthProfile {
-  id?: string;
-  sub?: string;
-  displayName?: string;
-  emails?: Array<{ value: string; type?: string; verified?: boolean | string }>;
-  photos?: Array<{ value: string }>;
-  username?: string;
-  [key: string]: unknown;
-}
-
-/**
- * OAuth 2.0 token set
- */
-export interface OAuthTokenSet {
-  access_token: string;
-  refresh_token?: string;
-  expires_in?: number;
-  token_type?: string;
-  id_token?: string;
-  [key: string]: unknown;
 }

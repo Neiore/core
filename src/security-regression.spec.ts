@@ -1,13 +1,12 @@
 import * as jwt from 'jsonwebtoken';
-import { UnauthorizedException } from '@nestjs/common';
+import { ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import { AbilityBuilder, createMongoAbility } from '@casl/ability';
 import { ModuleRef } from '@nestjs/core';
-import { AuthService } from './auth/auth.service';
+import { NeioreAuthService } from './auth/auth.service';
 import { AuthorizationService } from './authorization/authorization.service';
 import { validateConfig } from './config/configuration';
 import { claimList } from './common/utils/claims.util';
 import { parseDurationSeconds } from './common/utils/duration.util';
-import { buildOAuthIdentity, fetchJsonProfile } from './authentication/strategies/common/identity';
 import { RefreshTokenStore } from './common/types/auth.types';
 
 const SECRET = 'k3y-s3cr3t-'.repeat(4);
@@ -51,7 +50,7 @@ describe('F-05 refresh sessions', () => {
     }
   }
   const make = (store?: RefreshTokenStore, refreshToken: object = {}) =>
-    new AuthService(
+    new NeioreAuthService(
       validateConfig({
         authentication: {
           jwt: { secret: SECRET, refreshToken: { secret: REFRESH, ...refreshToken } },
@@ -120,7 +119,13 @@ describe('F-05 refresh sessions', () => {
     const failing = jest
       .spyOn(store, 'store')
       .mockImplementationOnce(() => Promise.reject(new Error('db down')));
-    await expect(service.refreshTokens(refreshToken!)).rejects.toThrow('db down');
+    // The store's own message ("db down") is not forwarded; the failure is reported generically.
+    const error = await service.refreshTokens(refreshToken!).then(
+      () => undefined,
+      (e: unknown) => e as Error,
+    );
+    expect(error).toBeInstanceOf(ServiceUnavailableException);
+    expect(error?.message).not.toContain('db down');
     failing.mockRestore();
     await expect(service.refreshTokens(refreshToken!)).resolves.toHaveProperty('accessToken');
   });
@@ -171,41 +176,5 @@ describe('F-08 ability cache is per user', () => {
     const spy = jest.spyOn(factory, 'createForUser');
     await service.can(admin, 'read', 'Article', { request });
     expect(spy).not.toHaveBeenCalled();
-  });
-});
-
-describe('F-06 emailVerified', () => {
-  it('is true only when the provider asserts it', () => {
-    const base = { id: '1', emails: [{ value: 'a@x.io' }] };
-    expect(buildOAuthIdentity('p', base, {}).emailVerified).toBe(false);
-    expect(buildOAuthIdentity('p', { ...base, email_verified: true }, {}).emailVerified).toBe(true);
-    expect(buildOAuthIdentity('p', { ...base, email_verified: 'false' }, {}).emailVerified).toBe(
-      false,
-    );
-    expect(
-      buildOAuthIdentity('p', { id: '1', emails: [{ value: 'a@x.io', verified: true }] }, {})
-        .emailVerified,
-    ).toBe(true);
-    expect(buildOAuthIdentity('p', { id: '1' }, {}).emailVerified).toBe(false);
-  });
-});
-
-describe('F-10 profile fetching', () => {
-  const original = global.fetch;
-  afterEach(() => (global.fetch = original));
-
-  it('refuses redirects and oversized responses', async () => {
-    const calls: RequestInit[] = [];
-    global.fetch = jest.fn(async (_u: unknown, init: RequestInit) => {
-      calls.push(init);
-      return {
-        ok: true,
-        headers: { get: () => String(5_000_000) },
-        text: async () => '{}',
-      } as never;
-    }) as never;
-    await expect(fetchJsonProfile('https://p/me', 't')).rejects.toThrow('too large');
-    expect(calls[0].redirect).toBe('error');
-    expect(calls[0].signal).toBeDefined();
   });
 });

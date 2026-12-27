@@ -1,9 +1,8 @@
 import { Type } from '@nestjs/common';
 import {
   AuthorizationMode,
-  AuthStrategy,
+  NeioreAuthStrategy,
   DefaultBehavior,
-  AuthRequest,
   RefreshTokenStore,
 } from '../common/types/auth.types';
 import { RESERVED_STRATEGY_NAMES } from '../common/constants';
@@ -11,7 +10,7 @@ import type {
   UserResolver,
   CustomStrategyRegistration,
 } from '../authentication/authentication.types';
-import type { AbilityFactory, TenantResolver } from '../authorization/authorization.types';
+import type { AbilityFactory } from '../authorization/authorization.types';
 import { isKnownWeakSecret } from '../common/utils/secret.util';
 
 export type JwtAlgorithm =
@@ -61,7 +60,7 @@ export interface JwtConfig {
   secret?: string;
   /** PEM public key used to verify tokens (RSA, ECDSA, RSA-PSS). */
   publicKey?: string;
-  /** PEM private key used to sign tokens (RSA, ECDSA, RSA-PSS). Only needed by AuthService.generateTokens. */
+  /** PEM private key used to sign tokens (RSA, ECDSA, RSA-PSS). Only needed by NeioreAuthService.generateTokens. */
   privateKey?: string;
   /** JWKS endpoint used to fetch verification keys (RSA, ECDSA, RSA-PSS), with caching and rotation. */
   jwksUri?: string;
@@ -76,6 +75,11 @@ export interface JwtConfig {
    * Prefer configuring both. Ignored outside production, where they stay optional.
    */
   allowMissingIssuerAudience?: boolean;
+  /**
+   * Timeout in milliseconds of each JWKS request (default 5000, allowed 100-30000). A JWKS endpoint
+   * that hangs fails authentication (401) after this delay instead of holding requests open.
+   */
+  jwksTimeoutMs?: number;
   /** Overrides for the access token (secret/expiresIn). */
   accessToken?: JwtTokenConfig;
   /** Enables refresh tokens; must use a different secret than the access token. */
@@ -83,15 +87,15 @@ export interface JwtConfig {
 }
 
 export interface AuthenticationConfig {
-  defaultStrategy?: AuthStrategy | string;
-  /** Registers AuthGuard globally; use @Public() to opt routes out. */
+  defaultStrategy?: NeioreAuthStrategy | string;
+  /** Registers NeioreAuthGuard globally; use @Public() to opt routes out. */
   globalGuard?: boolean;
   jwt?: JwtConfig;
   /** Maps/loads the application user from the normalized identity. Class (DI-resolved) or instance. */
   userResolver?: Type<UserResolver> | UserResolver;
-  /** Your own Passport strategies (or provider registrations from a commercial edition package). */
+  /** Your own Passport strategies: a class registered as a provider, an instance, or a factory. */
   strategies?: CustomStrategyRegistration[];
-  /** Optional persistence adapter for single-use refresh-token rotation and revocation. */
+  /** Optional application-owned store for single-use refresh-token rotation and revocation. */
   refreshTokenStore?: Type<RefreshTokenStore> | RefreshTokenStore;
   /**
    * Production only: accept refresh tokens WITHOUT a persistent store. Rotation is then stateless
@@ -99,22 +103,6 @@ export interface AuthenticationConfig {
    * detection, no server-side revocation). Explicit, documented exception.
    */
   allowStatelessRefresh?: boolean;
-}
-
-// Declared through a method signature so that functions typed with a framework request
-// (`(req: express.Request) => ...`) are assignable (method parameters are bivariant).
-type TenantResolverFn = {
-  bivarianceHack(request: AuthRequest): string | undefined | Promise<string | undefined>;
-}['bivarianceHack'];
-
-export interface TenancyConfig {
-  enabled: boolean;
-  /** Resolves the current tenant from the request. Class (DI-resolved), instance or function. */
-  resolver?: Type<TenantResolver> | TenantResolver | TenantResolverFn;
-  /** User property holding the tenant the user belongs to (default `tenantId`). */
-  userProperty?: string;
-  /** Entity property holding the owning tenant, checked on loaded resources. Defaults to `userProperty`. */
-  resourceProperty?: string;
 }
 
 export interface AuthorizationConfig {
@@ -126,15 +114,14 @@ export interface AuthorizationConfig {
   defaultBehavior?: DefaultBehavior;
   /** Class (DI-resolved) or instance implementing AbilityFactory. */
   abilityFactory?: Type<AbilityFactory> | AbilityFactory;
-  tenancy?: TenancyConfig;
 }
 
-export interface AuthModuleConfig {
+export interface NeioreModuleConfig {
   authentication?: AuthenticationConfig;
   authorization?: AuthorizationConfig;
 }
 
-export interface ValidatedAuthModuleConfig extends AuthModuleConfig {
+export interface ValidatedNeioreModuleConfig extends NeioreModuleConfig {
   authentication: AuthenticationConfig & {
     defaultStrategy: string;
     globalGuard: boolean;
@@ -220,6 +207,7 @@ function validateJwt(jwt: unknown): void {
       'audience',
       'clockTolerance',
       'allowMissingIssuerAudience',
+      'jwksTimeoutMs',
       'accessToken',
       'refreshToken',
     ],
@@ -245,6 +233,16 @@ function validateJwt(jwt: unknown): void {
     fail(
       `${path}.clockTolerance must be a number between 0 and ${MAX_CLOCK_TOLERANCE_SECONDS} seconds`,
     );
+  }
+
+  if (
+    jwt.jwksTimeoutMs !== undefined &&
+    (typeof jwt.jwksTimeoutMs !== 'number' ||
+      !Number.isInteger(jwt.jwksTimeoutMs) ||
+      jwt.jwksTimeoutMs < 100 ||
+      jwt.jwksTimeoutMs > 30_000)
+  ) {
+    fail(`${path}.jwksTimeoutMs must be an integer between 100 and 30000 milliseconds`);
   }
 
   const algorithm = (jwt.algorithm as string | undefined) ?? 'HS256';
@@ -317,6 +315,7 @@ function validateJwt(jwt: unknown): void {
   if (refresh) {
     // Refresh tokens are always signed with HMAC-SHA256, whatever the access-token algorithm.
     assertStrongSecret(refresh.secret, `${path}.refreshToken.secret`);
+    // nosemgrep: neiore.no-non-constant-time-secret-compare -- compares two configured values at startup, not attacker-controlled input
     if (refresh.secret === accessSecret) {
       fail(`${path}.refreshToken.secret must differ from the access token secret`);
     }
@@ -360,13 +359,13 @@ function validateAuthentication(auth: unknown): void {
 
   if (auth.userResolver !== undefined) {
     const r = auth.userResolver as unknown;
+    // A class, or an existing instance exposing resolve() (used as-is, never cloned).
     const ok =
       typeof r === 'function' ||
-      (isPlainObject(r) === false && typeof r === 'object' && r !== null);
-    if (
-      !ok ||
-      (typeof r === 'object' && typeof (r as { resolve?: unknown }).resolve !== 'function')
-    ) {
+      (typeof r === 'object' &&
+        r !== null &&
+        typeof (r as { resolve?: unknown }).resolve === 'function');
+    if (!ok) {
       fail('authentication.userResolver must be a class or an object with a resolve() method');
     }
   }
@@ -443,7 +442,7 @@ function validateAuthorization(authz: unknown): void {
   assertObject(authz, 'authorization');
   assertKnownKeys(
     authz,
-    ['enabled', 'globalGuard', 'mode', 'defaultBehavior', 'abilityFactory', 'tenancy'],
+    ['enabled', 'globalGuard', 'mode', 'defaultBehavior', 'abilityFactory'],
     'authorization',
   );
   assertBoolean(authz, 'enabled', 'authorization');
@@ -469,18 +468,6 @@ function validateAuthorization(authz: unknown): void {
         typeof (f as { createForUser?: unknown }).createForUser === 'function');
     if (!ok) fail('authorization.abilityFactory must be a class or an object with createForUser()');
   }
-  if (authz.tenancy !== undefined) {
-    const path = 'authorization.tenancy';
-    assertObject(authz.tenancy, path);
-    assertKnownKeys(
-      authz.tenancy,
-      ['enabled', 'resolver', 'userProperty', 'resourceProperty'],
-      path,
-    );
-    if (typeof authz.tenancy.enabled !== 'boolean') fail(`${path}.enabled must be a boolean`);
-    assertString(authz.tenancy, 'userProperty', path);
-    assertString(authz.tenancy, 'resourceProperty', path);
-  }
 }
 
 /**
@@ -489,9 +476,9 @@ function validateAuthorization(authz: unknown): void {
  * The returned object keeps the original values untouched (class references and instances such as
  * ability factories or user resolvers are preserved by identity).
  */
-export function validateConfig(input: AuthModuleConfig): ValidatedAuthModuleConfig {
+export function validateConfig(input: NeioreModuleConfig): ValidatedNeioreModuleConfig {
   if (input === undefined || input === null) fail('configuration is required');
-  const config: AuthModuleConfig = input;
+  const config: NeioreModuleConfig = input;
   assertObject(input, 'config');
   assertKnownKeys(input, ['authentication', 'authorization'], 'config');
 
@@ -502,7 +489,7 @@ export function validateConfig(input: AuthModuleConfig): ValidatedAuthModuleConf
     ...config,
     authentication: {
       ...config.authentication,
-      defaultStrategy: config.authentication?.defaultStrategy ?? AuthStrategy.JWT,
+      defaultStrategy: config.authentication?.defaultStrategy ?? NeioreAuthStrategy.JWT,
       globalGuard: config.authentication?.globalGuard ?? false,
     },
     authorization: {

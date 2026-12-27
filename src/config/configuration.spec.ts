@@ -37,6 +37,45 @@ describe('validateConfig', () => {
     expect(a.authentication.userResolver).toBe(Resolver);
   });
 
+  it('accepts a UserResolver given as an instance, by identity, and rejects objects without resolve()', () => {
+    const instance = { resolve: () => null };
+    const config = validateConfig({ authentication: { userResolver: instance } });
+    expect(config.authentication.userResolver).toBe(instance);
+    class Svc {
+      resolve() {
+        return null;
+      }
+    }
+    const svc = new Svc();
+    expect(
+      validateConfig({ authentication: { userResolver: svc } }).authentication.userResolver,
+    ).toBe(svc);
+    expect(() => validateConfig({ authentication: { userResolver: {} as never } })).toThrow(
+      /resolve\(\)/,
+    );
+    expect(() => validateConfig({ authentication: { userResolver: 'x' as never } })).toThrow(
+      /resolve\(\)/,
+    );
+  });
+
+  it('bounds jwt.jwksTimeoutMs', () => {
+    const jwt = (ms: unknown) => ({
+      authentication: {
+        jwt: {
+          algorithm: 'RS256',
+          jwksUri: 'https://idp.test/jwks',
+          issuer: 'i',
+          audience: 'a',
+          jwksTimeoutMs: ms,
+        },
+      },
+    });
+    expect(() => validateConfig(jwt(2000) as never)).not.toThrow();
+    for (const bad of [0, 99, 30_001, 1.5, '200', Number.NaN]) {
+      expect(() => validateConfig(jwt(bad) as never)).toThrow(/jwksTimeoutMs/);
+    }
+  });
+
   it('does not mutate the input', () => {
     const input = jwt();
     validateConfig(input);
@@ -175,45 +214,25 @@ describe('validateConfig', () => {
         'does not match any strategy',
       );
     });
-    it('keeps provider-style keys out of Community', () => {
-      expect(() => validateConfig({ authentication: { oauth2: {} } as never })).toThrow(
+    it('rejects unknown options instead of silently ignoring them', () => {
+      expect(() => validateConfig({ authentication: { bogus: {} } as never })).toThrow(
         'not a known option',
       );
-      expect(() => validateConfig({ authentication: { oidc: {} } as never })).toThrow(
+      expect(() => validateConfig({ authorization: { bogus: true } as never })).toThrow(
         'not a known option',
       );
     });
-    it('rejects the Professional-only social and state-store options', () => {
-      // Edition boundary (Phase 20): social login, OAuth state stores and the PostgreSQL/Redis
-      // adapters are Professional features. Community must refuse them instead of silently
-      // accepting a configuration it cannot honour.
-      expect(() =>
-        validateConfig({
-          authentication: {
-            social: { google: { enabled: true, clientId: 'a', clientSecret: 'b' } },
-          } as never,
-        }),
-      ).toThrow('not a known option');
-      expect(() =>
-        validateConfig({ authentication: { stateCookie: { secret: 'x'.repeat(40) } } as never }),
-      ).toThrow('not a known option');
-      expect(() =>
-        validateConfig({
-          authentication: { stateStore: { mode: 'server', backend: {} } } as never,
-        }),
-      ).toThrow('not a known option');
-      // The built-in social strategy names are no longer reserved: they belong to provider
-      // packages, which register them through `authentication.strategies`.
+    it('does not reserve provider names: strategies register under their own names', () => {
       const factory = () => ({ authenticate: () => undefined });
       expect(() =>
         validateConfig({
           authentication: {
-            defaultStrategy: 'google',
-            strategies: [{ name: 'google', factory }],
+            defaultStrategy: 'partner-key',
+            strategies: [{ name: 'partner-key', factory }],
           },
         }),
       ).not.toThrow();
-      expect(() => validateConfig({ authentication: { defaultStrategy: 'google' } })).toThrow(
+      expect(() => validateConfig({ authentication: { defaultStrategy: 'partner-key' } })).toThrow(
         'does not match any strategy',
       );
     });
@@ -225,19 +244,6 @@ describe('validateConfig', () => {
       expect(() => validateConfig({ authorization: { defaultBehavior: 'x' as never } })).toThrow(
         'defaultBehavior',
       );
-    });
-    it('derives the tenant from the authenticated user when no resolver is configured', () => {
-      expect(() => validateConfig({ authorization: { tenancy: { enabled: true } } })).not.toThrow();
-    });
-    it('validates the tenancy options', () => {
-      expect(() =>
-        validateConfig({
-          authorization: { tenancy: { enabled: true, resourceProperty: 5 as never } },
-        }),
-      ).toThrow('resourceProperty');
-      expect(() =>
-        validateConfig({ authorization: { tenancy: { enabled: true, bogus: 1 } as never } }),
-      ).toThrow('bogus');
     });
     it('validates the ability factory shape', () => {
       expect(() => validateConfig({ authorization: { abilityFactory: {} as never } })).toThrow(

@@ -1,5 +1,5 @@
 import { Controller, Get } from '@nestjs/common';
-import { AuthModule, Permissions, Roles } from '../src';
+import { NeioreModule, Permissions, Roles } from '../src';
 import { bootApp, SECRET, signHs, TestApp } from './helpers';
 
 @Controller()
@@ -17,7 +17,7 @@ describe('string-valued role/permission claims (regression F-02)', () => {
   beforeAll(async () => {
     t = await bootApp({
       imports: [
-        AuthModule.forRoot({
+        NeioreModule.forRoot({
           authentication: { globalGuard: true, jwt: { secret: SECRET } },
           authorization: { enabled: true, globalGuard: true },
         }),

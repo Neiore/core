@@ -3,3 +3,14 @@ dist/
 coverage/
 *.tsbuildinfo
 .DS_Store
+dist-test/
+.env
+.env.*
+!.env.example
+*.log
+*.tgz
+*.pem
+*.key
+.idea/
+.vscode/
+*.swp

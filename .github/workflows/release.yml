@@ -1,19 +1,18 @@
-# NOT YET EXECUTED on GitHub. Review before enabling. Releases @neiore/core with semantic-release:
-# version bumps and CHANGELOG.md are derived from conventional commits on main, the package is
-# published to npm, and the version commit is pushed back. Requires repository secret:
-#   NPM_TOKEN - npm automation token with publish rights for @neiore/core in the @neiore org
-# GITHUB_TOKEN is provided automatically and needs contents: write (declared below).
 name: release
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Preview only (semantic-release --dry-run): nothing is published or pushed'
+        type: boolean
+        default: true
 permissions: {}
 concurrency:
-  group: release-${{ github.ref }}
+  group: release
   cancel-in-progress: false
 jobs:
   release:
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/beta'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -28,8 +27,11 @@ jobs:
           node-version: 26
           cache: yarn
       - run: yarn install --frozen-lockfile
+      - run: yarn typecheck && yarn test && yarn test:e2e && yarn build
       - name: semantic-release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: yarn release
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then yarn release --dry-run; else yarn release; fi

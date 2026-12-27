@@ -47,6 +47,7 @@ export class JwtStrategy extends NeiorePassportStrategy(Strategy, 'jwt') {
         cacheMaxAge: 10 * 60 * 1000,
         rateLimit: true,
         jwksRequestsPerMinute: 10,
+        timeout: jwt.jwksTimeoutMs ?? 5000,
       });
     } else if (jwt.publicKey) {
       options.secretOrKey = jwt.publicKey;

@@ -2,14 +2,14 @@ import { generateKeyPairSync } from 'crypto';
 import * as jwt from 'jsonwebtoken';
 import { UnauthorizedException } from '@nestjs/common';
 import { validateConfig } from '../config/configuration';
-import { AuthService } from './auth.service';
+import { NeioreAuthService } from './auth.service';
 
 const SECRET = 'k3y-s3cr3t-'.repeat(4);
 const REFRESH = 'r3fr-t0k3n-'.repeat(4);
 const service = (jwtConfig: any) =>
-  new AuthService(validateConfig({ authentication: { jwt: jwtConfig } }));
+  new NeioreAuthService(validateConfig({ authentication: { jwt: jwtConfig } }));
 
-describe('AuthService', () => {
+describe('NeioreAuthService', () => {
   describe('generateTokens', () => {
     it('signs an HS256 access token with issuer, audience and expiry', async () => {
       const { accessToken, refreshToken } = await service({
@@ -69,7 +69,7 @@ describe('AuthService', () => {
 
     it('throws without jwt configuration', async () => {
       await expect(
-        new AuthService(validateConfig({})).generateTokens({ sub: 'u1' }),
+        new NeioreAuthService(validateConfig({})).generateTokens({ sub: 'u1' }),
       ).rejects.toThrow('JWT configuration');
     });
   });
@@ -111,7 +111,7 @@ describe('AuthService', () => {
           if (records.get(id)?.sub === sub) records.delete(id);
         }),
       };
-      const s = new AuthService(
+      const s = new NeioreAuthService(
         validateConfig({
           authentication: {
             jwt: { secret: SECRET, refreshToken: { secret: REFRESH, expiresIn: '1h' } },
@@ -138,7 +138,7 @@ describe('AuthService', () => {
           records.delete(id);
         },
       };
-      const s = new AuthService(
+      const s = new NeioreAuthService(
         validateConfig({
           authentication: {
             jwt: { secret: SECRET, refreshToken: { secret: REFRESH } },
@@ -177,7 +177,7 @@ describe('AuthService', () => {
           if (records.get(id) === sub) records.delete(id);
         },
       };
-      const s = new AuthService(
+      const s = new NeioreAuthService(
         validateConfig({
           authentication: {
             jwt: { secret: SECRET, refreshToken: { secret: REFRESH } },
@@ -210,7 +210,7 @@ describe('AuthService', () => {
   });
 
   it('exposes configuration flags', () => {
-    const s = new AuthService(
+    const s = new NeioreAuthService(
       validateConfig({
         authentication: { globalGuard: true, jwt: { secret: SECRET } },
         authorization: { enabled: true },

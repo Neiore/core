@@ -4,18 +4,15 @@ import {
   ForbiddenException,
   Inject,
   Injectable,
+  Logger,
   UnauthorizedException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { IS_PUBLIC_KEY } from '../../common/decorators/public.decorator';
-import { AUTH_MODULE_CONFIG } from '../../common/constants';
-import { ValidatedAuthModuleConfig } from '../../config/configuration';
-import {
-  AuthorizationContext,
-  AuthorizationOptions,
-  AuthRequest,
-  AuthenticatedUser,
-} from '../../common/types/auth.types';
+import { NEIORE_MODULE_CONFIG } from '../../common/constants';
+import { ValidatedNeioreModuleConfig } from '../../config/configuration';
+import { AuthorizationContext, AuthorizationOptions } from '../../common/types/auth.types';
+import { failClosed } from '../../common/utils/failure.util';
 import { claimList } from '../../common/utils/claims.util';
 import { AuthorizationService } from '../authorization.service';
 import { PolicyRef } from '../authorization.types';
@@ -43,10 +40,27 @@ export class AuthorizationGuard implements CanActivate {
   constructor(
     protected readonly reflector: Reflector,
     protected readonly authorizationService: AuthorizationService,
-    @Inject(AUTH_MODULE_CONFIG) protected readonly config: ValidatedAuthModuleConfig,
+    @Inject(NEIORE_MODULE_CONFIG) protected readonly config: ValidatedNeioreModuleConfig,
   ) {}
 
+  private readonly logger = new Logger(AuthorizationGuard.name);
+
   async canActivate(context: ExecutionContext): Promise<boolean> {
+    try {
+      return await this.authorize(context);
+    } catch (error) {
+      // HttpExceptions (403 denials, 404 for a missing resource, anything the application chose)
+      // keep their status. Any other failure of an application-provided component is logged
+      // (redacted) and answered with a generic 500: never a success, never a disguised 403.
+      return failClosed(
+        this.logger,
+        `Authorization of ${context.getClass().name}.${context.getHandler().name}`,
+        error,
+      );
+    }
+  }
+
+  private async authorize(context: ExecutionContext): Promise<boolean> {
     const targets = [context.getHandler(), context.getClass()];
     const meta = <T>(key: string) => this.reflector.getAllAndOverride<T>(key, targets);
 
@@ -56,8 +70,6 @@ export class AuthorizationGuard implements CanActivate {
     const request = context.switchToHttp().getRequest();
     const user = request.user;
     if (!user) throw new UnauthorizedException('Authentication required');
-
-    const tenant = await this.checkTenant(request, user);
 
     const roles = meta<string[]>(ROLES_KEY) ?? [];
     const permissions = meta<string[]>(PERMISSIONS_KEY) ?? [];
@@ -96,11 +108,11 @@ export class AuthorizationGuard implements CanActivate {
       ? await this.authorizationService.resolveResource(
           meta<ResourceOptions>(RESOURCE_KEY),
           context,
-          { tenant, user },
+          { user },
         )
       : null;
 
-    const authContext: AuthorizationContext = { user, request, resource, tenant };
+    const authContext: AuthorizationContext = { user, request, resource };
 
     if (
       authorize &&
@@ -114,7 +126,7 @@ export class AuthorizationGuard implements CanActivate {
         user,
         action,
         this.authorizationService.toSubject(subject, resource),
-        { request, tenant },
+        { request },
       );
       if (!allowed) throw new ForbiddenException('Insufficient permissions for this action');
     }
@@ -127,34 +139,10 @@ export class AuthorizationGuard implements CanActivate {
 
     return true;
   }
-
-  /**
-   * The tenant is the one the authenticated user belongs to. A resolver (header, subdomain, path)
-   * only states which tenant the request addresses and must agree with it; without a resolver the
-   * user's own tenant is used. Nothing in the request body, query or headers can widen access.
-   */
-  private async checkTenant(
-    request: AuthRequest,
-    user: AuthenticatedUser,
-  ): Promise<string | undefined> {
-    const tenancy = this.config.authorization.tenancy;
-    if (!tenancy?.enabled) return undefined;
-
-    const raw = user[tenancy.userProperty ?? 'tenantId'];
-    const userTenant = raw === undefined || raw === null || raw === '' ? undefined : String(raw);
-    if (userTenant === undefined) throw new ForbiddenException('Tenant mismatch');
-
-    if (tenancy.resolver === undefined) return userTenant;
-
-    const requested = await this.authorizationService.resolveTenant(request);
-    if (!requested) throw new ForbiddenException('Tenant could not be resolved');
-    if (requested !== userTenant) throw new ForbiddenException('Tenant mismatch');
-    return userTenant;
-  }
 }
 
 /**
- * Registered as APP_GUARD by AuthModule. Active only when `authorization.enabled` and
+ * Registered as APP_GUARD by NeioreModule. Active only when `authorization.enabled` and
  * `authorization.globalGuard` are true (evaluated at runtime, so it works with forRootAsync).
  */
 @Injectable()

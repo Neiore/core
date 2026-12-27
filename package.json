@@ -1,7 +1,7 @@
 {
   "name": "@neiore/core",
-  "version": "1.0.0",
-  "description": "Neiore Community: NestJS authentication & authorization built on Passport and CASL (JWT, JWKS, refresh tokens, RBAC, CASL, multi-tenancy)",
+  "version": "2.0.0",
+  "description": "Neiore: Database-agnostic authentication and authorization for NestJS, built on Passport and CASL (JWT, JWKS, refresh tokens, RBAC)",
   "author": "BOUSNINA Achraf",
   "license": "MIT",
   "main": "./dist/index.js",
@@ -23,7 +23,8 @@
     "README.md",
     "LICENSE",
     "CHANGELOG.md",
-    "docs"
+    "docs",
+    "SECURITY.md"
   ],
   "engines": {
     "node": ">=22"
@@ -42,9 +43,13 @@
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage",
     "test:e2e": "jest --config ./test/jest-e2e.json",
-    "verify": "yarn typecheck && yarn lint && yarn test && yarn test:e2e && yarn build",
+    "verify": "yarn typecheck && yarn lint && yarn test && yarn test:e2e && yarn build && yarn check:docs",
     "release": "semantic-release",
-    "prepublishOnly": "yarn verify"
+    "push": "node scripts/push-github.mjs",
+    "prepublishOnly": "yarn verify",
+    "test:consumer": "node scripts/consumer-check.mjs",
+    "test:consumer:esm": "node scripts/esm-consumer-check.mjs",
+    "check:docs": "node scripts/check-docs.mjs"
   },
   "keywords": [
     "nestjs",
@@ -66,11 +71,11 @@
   },
   "devDependencies": {
     "@casl/ability": "^6.0.0",
-    "@nestjs/common": "^11.0.0",
-    "@nestjs/core": "^11.0.0",
+    "@nestjs/common": "^11.2.8",
+    "@nestjs/core": "^11.2.8",
     "@nestjs/passport": "^11.0.0",
-    "@nestjs/platform-express": "^11.0.0",
-    "@nestjs/testing": "^11.0.0",
+    "@nestjs/platform-express": "^11.2.8",
+    "@nestjs/testing": "^11.2.8",
     "@rpidanny/semantic-release-update-package.json": "^1.0.0",
     "@semantic-release/git": "^10.0.1",
     "@semantic-release/github": "^10.3.3",
@@ -148,5 +153,13 @@
     "passport": "^0.6.0 || ^0.7.0",
     "reflect-metadata": "^0.1.13 || ^0.2.0",
     "rxjs": "^7.8.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bsachref/neiore.git"
+  },
+  "homepage": "https://github.com/bsachref/neiore#readme",
+  "bugs": {
+    "url": "https://github.com/bsachref/neiore/issues"
   }
 }

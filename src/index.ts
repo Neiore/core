@@ -1,19 +1,18 @@
 /**
  * @neiore/core
- * Neiore Community: NestJS authentication & authorization built on Passport and CASL
+ * Neiore: NestJS authentication & authorization built on Passport and CASL
  */
 
 // Modules & services
-export { AuthModule, AuthModuleOptions, AuthModuleAsyncOptions } from './auth/auth.module';
-export { AuthService, TokenPair } from './auth/auth.service';
+export { NeioreModule, NeioreModuleOptions, NeioreModuleAsyncOptions } from './auth/auth.module';
+export { NeioreAuthService, TokenPair } from './auth/auth.service';
 export { AuthorizationService } from './authorization/authorization.service';
 
 // Configuration
 export {
-  AuthModuleConfig,
+  NeioreModuleConfig,
   AuthenticationConfig,
   AuthorizationConfig,
-  TenancyConfig,
   JwtConfig,
   JwtTokenConfig,
   JwtAlgorithm,
@@ -23,7 +22,7 @@ export {
 export { NeiorePassportStrategy } from './authentication/strategies/common/passport-strategy';
 
 // Constants (DI tokens)
-export { AUTH_MODULE_CONFIG } from './common/constants';
+export { NEIORE_MODULE_CONFIG } from './common/constants';
 
 // Types
 export {
@@ -31,7 +30,7 @@ export {
   AuthRequest,
   JwtPayload,
   RefreshTokenStore,
-  AuthStrategy,
+  NeioreAuthStrategy,
   AuthorizationMode,
   DefaultBehavior,
   AuthenticationContext,
@@ -39,7 +38,6 @@ export {
   AuthorizationCondition,
   AuthorizationRule,
   AuthorizationOptions,
-  OAuthProfile,
 } from './common/types/auth.types';
 export {
   UserResolver,
@@ -56,15 +54,13 @@ export {
   ResourceResolver,
   ResourceLoader,
   ResourceLoadContext,
-  TenantResolver,
 } from './authorization/authorization.types';
 export { ResourceOptions } from './authorization/decorators/resource';
 export { AbilityRequirement } from './authorization/decorators/check-ability';
 
 // Guards
 export { generateSecret } from './common/utils/secret.util';
-export { getProviderCredentials } from './authentication/strategies/common/identity';
-export { AuthGuard } from './authentication/guards/auth.guard';
+export { NeioreAuthGuard } from './authentication/guards/auth.guard';
 export { AuthorizationGuard } from './authorization/guards/authorization.guard';
 
 // Decorators

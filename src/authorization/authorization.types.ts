@@ -4,7 +4,6 @@ import { AuthorizationContext, AuthRequest } from '../common/types/auth.types';
 
 /** Extra information handed to the ability factory. */
 export interface AbilityContext {
-  tenant?: string;
   request?: AuthRequest;
 }
 
@@ -27,20 +26,17 @@ export interface AuthorizationPolicy<TUser = any, TResource = any> {
 /** A policy class (resolved with DI) or instance. */
 export type PolicyRef = Type<AuthorizationPolicy> | AuthorizationPolicy;
 
-/**
- * Trusted context handed to loaders and resolvers. `tenant` comes from the authenticated user (a
- * tenant named by the request is only accepted when it equals the user's own), never from request
- * input. A loader must use it to scope its query, for example `WHERE id = $1 AND tenant_id = $2`.
- */
+/** Context handed to loaders and resolvers. */
 export interface ResourceLoadContext {
-  /** The current tenant when tenancy is enabled. */
-  tenant?: string;
-  /** The authenticated user. */
+  /** The authenticated user. A loader may use it to scope its query. */
   user: unknown;
 }
 
 /**
  * Full custom resource resolver (used with @Resource({ resolver })).
+ *
+ * Same contract as a loader: returning null/undefined means the resource does not exist, which is
+ * a 404 for a required resource (the default) and "no resource" when the decorator is `optional`.
  */
 export interface ResourceResolver {
   resolve(context: ExecutionContext, load?: ResourceLoadContext): Promise<unknown> | unknown;
@@ -48,7 +44,7 @@ export interface ResourceResolver {
 
 /**
  * Loads the entity identified by a request value (used with @Resource({ loader })).
- * Return null/undefined when the entity does not exist (the request then fails with 404).
+ * Return null/undefined when the entity does not exist: a required resource then fails with 404.
  */
 export interface ResourceLoader {
   load(
@@ -56,9 +52,4 @@ export interface ResourceLoader {
     context: ExecutionContext,
     load?: ResourceLoadContext,
   ): Promise<unknown> | unknown;
-}
-
-/** Resolves the current tenant from the request. */
-export interface TenantResolver {
-  resolve(request: AuthRequest): string | undefined | Promise<string | undefined>;
 }

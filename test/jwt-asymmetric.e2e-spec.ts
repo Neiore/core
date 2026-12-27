@@ -3,7 +3,7 @@ import { AddressInfo } from 'net';
 import { generateKeyPairSync, KeyObject } from 'crypto';
 import * as jwt from 'jsonwebtoken';
 import { Controller, Get } from '@nestjs/common';
-import { AllowAuthenticated, AuthModule, AuthService, CurrentUser } from '../src';
+import { AllowAuthenticated, NeioreModule, NeioreAuthService, CurrentUser } from '../src';
 import { bootApp, TestApp } from './helpers';
 
 @Controller()
@@ -19,12 +19,12 @@ const pem = (k: KeyObject, type: 'spki' | 'pkcs8') => k.export({ type, format: '
 describe('RS256 with static keys', () => {
   const { publicKey, privateKey } = pair();
   let t: TestApp;
-  let auth: AuthService;
+  let auth: NeioreAuthService;
 
   beforeAll(async () => {
     t = await bootApp({
       imports: [
-        AuthModule.forRoot({
+        NeioreModule.forRoot({
           authentication: {
             globalGuard: true,
             jwt: {
@@ -38,7 +38,7 @@ describe('RS256 with static keys', () => {
       ],
       controllers: [MeController],
     });
-    auth = t.app.get(AuthService);
+    auth = t.app.get(NeioreAuthService);
   });
   afterAll(() => t.close());
 
@@ -102,7 +102,7 @@ describe('RS256 with JWKS', () => {
 
     t = await bootApp({
       imports: [
-        AuthModule.forRoot({
+        NeioreModule.forRoot({
           authentication: {
             globalGuard: true,
             jwt: {

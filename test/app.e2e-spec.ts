@@ -13,12 +13,12 @@ import { createHmac } from 'crypto';
 import {
   AbilityFactory,
   AllowAuthenticated,
-  AuthGuard,
-  AuthModule,
+  NeioreAuthGuard,
+  NeioreModule,
   AuthorizationGuard,
   AuthorizationPolicy,
   AuthorizationContext,
-  AuthService,
+  NeioreAuthService,
   Authorize,
   CheckAbility,
   CurrentUser,
@@ -80,7 +80,7 @@ class DbUserResolver implements UserResolver {
 
 @Controller()
 class DemoController {
-  constructor(private readonly auth: AuthService) {}
+  constructor(private readonly auth: NeioreAuthService) {}
 
   @Public() @Get('health') health() {
     return { ok: true };
@@ -168,18 +168,19 @@ const hsConfig = {
   authorization: { enabled: true, globalGuard: true, abilityFactory: AppAbilityFactory },
 };
 
-describe('AuthModule.forRoot with global guards (HS256)', () => {
+describe('NeioreModule.forRoot with global guards (HS256)', () => {
   let t: TestApp;
   beforeAll(async () => {
     t = await bootApp({
-      imports: [AuthModule.forRoot(hsConfig)],
+      imports: [NeioreModule.forRoot(hsConfig)],
       controllers: [DemoController],
       providers,
     });
   });
   afterAll(() => t.close());
 
-  const token = (claims = {}, options = {}) => signHs(claims, { issuer: 'neiore-test', ...options });
+  const token = (claims = {}, options = {}) =>
+    signHs(claims, { issuer: 'neiore-test', ...options });
 
   describe('authentication', () => {
     it('lets @Public() routes through', async () => {
@@ -326,12 +327,12 @@ describe('AuthModule.forRoot with global guards (HS256)', () => {
   });
 });
 
-describe('AuthModule.forRootAsync + userResolver', () => {
+describe('NeioreModule.forRootAsync + userResolver', () => {
   let t: TestApp;
   beforeAll(async () => {
     t = await bootApp({
       imports: [
-        AuthModule.forRootAsync({
+        NeioreModule.forRootAsync({
           useFactory: () => ({
             authentication: {
               globalGuard: true,
@@ -361,14 +362,14 @@ describe('AuthModule.forRootAsync + userResolver', () => {
 
 describe('per-route guards (no global guards)', () => {
   @Controller('manual')
-  @UseGuards(AuthGuard, AuthorizationGuard)
+  @UseGuards(NeioreAuthGuard, AuthorizationGuard)
   class ManualController {
     @Roles('admin') @Get() get() {
       return 'ok';
     }
   }
   @Controller('authn-only')
-  @UseGuards(AuthGuard)
+  @UseGuards(NeioreAuthGuard)
   class AuthnOnlyController {
     @Get() get() {
       return 'ok';
@@ -379,7 +380,7 @@ describe('per-route guards (no global guards)', () => {
   beforeAll(async () => {
     t = await bootApp({
       imports: [
-        AuthModule.forRoot({
+        NeioreModule.forRoot({
           authentication: { jwt: { secret: SECRET } },
           authorization: { enabled: true },
         }),
@@ -390,11 +391,11 @@ describe('per-route guards (no global guards)', () => {
   });
   afterAll(() => t.close());
 
-  it('works with @UseGuards(AuthGuard) from the application module', async () => {
+  it('works with @UseGuards(NeioreAuthGuard) from the application module', async () => {
     expect((await t.request('/authn-only')).status).toBe(401);
     expect((await t.request('/authn-only', { token: signHs() })).status).toBe(200);
   });
-  it('works with @UseGuards(AuthGuard, AuthorizationGuard)', async () => {
+  it('works with @UseGuards(NeioreAuthGuard, AuthorizationGuard)', async () => {
     expect((await t.request('/manual')).status).toBe(401);
     expect((await t.request('/manual', { token: signHs() })).status).toBe(403);
     expect((await t.request('/manual', { token: signHs({ roles: ['admin'] }) })).status).toBe(200);
@@ -410,7 +411,7 @@ describe('authorization.defaultBehavior = allow-authenticated', () => {
   beforeAll(async () => {
     t = await bootApp({
       imports: [
-        AuthModule.forRoot({
+        NeioreModule.forRoot({
           authentication: { globalGuard: true, jwt: { secret: SECRET } },
           authorization: {
             enabled: true,

@@ -1,5 +1,5 @@
 import { ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
-import { AuthService } from './auth/auth.service';
+import { NeioreAuthService } from './auth/auth.service';
 import { validateConfig } from './config/configuration';
 import { RefreshTokenStore } from './common/types/auth.types';
 
@@ -32,7 +32,7 @@ class AtomicStore implements RefreshTokenStore {
 }
 
 const make = (store?: RefreshTokenStore, extra: object = {}) =>
-  new AuthService(
+  new NeioreAuthService(
     validateConfig({
       authentication: {
         jwt: { secret: SECRET, refreshToken: { secret: REFRESH } },

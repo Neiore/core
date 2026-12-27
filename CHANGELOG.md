@@ -1,43 +1,40 @@
 # Changelog
 
-## Unreleased (Phase 20 edition realignment)
+All notable changes to `@neiore/core` are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-### Removed (moved to the commercial Professional edition)
-Community now ships JWT, refresh tokens, custom Passport strategies and authorization only. The following moved to the commercial Professional edition (same names, new import path — see the repository upgrade guide):
+## [2.0.0]
 
-- Built-in social strategies and configuration: Google, Facebook, X (`authentication.social`, `stateCookie`, `stateStore` options removed; `google`/`facebook`/`x` are no longer reserved strategy names).
-- OAuth state/PKCE storage: `CookieStateStore`, `ServerStateStore`, `InMemoryStateBackend`, `RedisStateBackend`, `STATE_CONTEXT`, `resolveStateStore` and the related `/extension` exports.
-- Persistence adapters: `PostgresRefreshTokenStore`, `RedisRefreshTokenStore` and the `refreshToken*Sql` helpers.
-- Runtime dependencies `passport-google-oauth20`, `passport-facebook`, `passport-oauth2`, `ioredis` and `pg`.
+### Scope
 
-`RefreshTokenStore` remains the Community abstraction; implement it yourself or use the Professional adapters. `StrategyFactoryContext` no longer carries state-cookie options (Professional builds its own state store). The `/extension` surface keeps `NeiorePassportStrategy`, `buildOAuthIdentity`, `finalizeIdentity`, `fetchJsonProfile`, `getProviderCredentials`, `claimList`, `asStrategyOptions` and the registration types. JWT, refresh tokens, guards, decorators and all authorization behaviour are unchanged.
+Neiore is a database-agnostic authentication and authorization library for NestJS. It verifies identities (JWT, JWKS, your own Passport strategies), maps them to your application's users through `UserResolver`, provides refresh-token primitives over a store you implement, and enforces authorization (roles, permissions, CASL, policies, resource loading). Your application owns its users, storage and sign-in flows.
 
-## Unreleased (Phase 12 security hardening)
+### Changed (BREAKING)
 
-### Behaviour changes (security fixes; review before upgrading)
-- **Access tokens must carry a valid `exp`.** Signed tokens without `exp` (or with `null`/string/non-positive `exp`, a non-numeric or far-future `iat`, or `exp` before `iat`) are now rejected. Previously they were accepted indefinitely. Tokens issued by `AuthService` are unaffected.
-- **Production requires `jwt.issuer` and `jwt.audience`** for every algorithm and key source. Applications that cannot comply yet may set `jwt.allowMissingIssuerAudience: true` (documented exception). Outside `NODE_ENV=production` nothing changes.
-- **Provider tokens are no longer enumerable on the normalized identity.** `user.oauth` is still readable but is not serialized/spread/logged. Use `getProviderCredentials(user)`. Code that relied on `res.json(req.user)` returning provider tokens must read them explicitly.
-- **Production refresh tokens need a persistent store.** With `jwt.refreshToken` configured, `NODE_ENV=production` now requires `authentication.refreshTokenStore` (implementing `revokeFamily`), or the explicit exception `authentication.allowStatelessRefresh: true` (no single-use guarantee: tokens can be replayed until expiry). A failing store now yields 503 and no tokens. `AuthService.refreshRotationMode` reports `single-use` or `stateless`.
-- **Production rejects known placeholder secrets** (e.g. `changeme...`, `your-secret...`, alphanumeric runs).
-- `fetchJsonProfile` now enforces its size cap while streaming and aborts early.
+- The root module class `AuthModule` is renamed **`NeioreModule`** (same `forRoot`/`forRootAsync` API, no alias). Related names are renamed with it, without aliases: `AuthModuleConfig` → `NeioreModuleConfig`, `AuthModuleAsyncOptions` → `NeioreModuleAsyncOptions`, `AuthModuleOptions` → `NeioreModuleOptions`, `ValidatedAuthModuleConfig` → `ValidatedNeioreModuleConfig`, `AUTH_MODULE_CONFIG` → `NEIORE_MODULE_CONFIG`, `AuthGuard` → `NeioreAuthGuard`, `AuthService` → `NeioreAuthService`, `AuthStrategy` → `NeioreAuthStrategy`.
+- **Required resources:** a `@Resource` whose loader or resolver returns `null`/`undefined`, or whose request value is missing, now answers `404 Resource not found`. Loaders and resolvers follow the same contract. Previously a resolver that found nothing let the rules run with no resource. Use `@Resource({ ..., optional: true })` to keep that behaviour explicitly; the rules still decide and a condition on the resource still denies.
+- **Application component failures:** an error that is not an `HttpException`, thrown by a policy, ability factory, resource loader/resolver or `UserResolver`, is logged on the server (credentials redacted, stack included) and answered with a generic `500`. It is never turned into a `403`, a `401` or a success. An `HttpException` keeps its status and body. Previously an error thrown by a `UserResolver` or strategy answered `401`.
+- **Class strategies and resolvers use your application container:** a class given as `authentication.strategies[].strategy` or `authentication.userResolver` is taken from your application's Nest container when you registered it as a provider, so it can inject your services, repositories and configuration. A class that cannot be built stops startup with a message naming it and telling you to register it in `providers`. Request- and transient-scoped classes are refused at startup. Factory and instance forms are unchanged.
+- The public and `/extension` surfaces now contain only authentication and authorization primitives (the list is in `docs/api-reference.md`). `ResourceLoadContext` carries only `user`. Unknown configuration keys are rejected at startup.
+
+### Removed (BREAKING)
+
+- Exports, configuration keys and runtime dependencies of the earlier 1.0.0 build that are not authentication or authorization primitives. The full list is in [docs/migration-1-to-1.md](./docs/migration-1-to-1.md).
+- NestJS 10 is no longer supported.
+
+### Fixed
+
+- A `UserResolver` **instance** with `resolve()` was rejected by configuration validation (inverted check). Classes and instances are now accepted; anything else fails at startup.
+- A resolver returning a non-object (string, number, `true`, array) no longer authenticates the request; it answers `401`.
+- Refresh token store failures (`store`, `revoke`) no longer leak raw errors; they answer `503 Refresh token store is unavailable`, and the presented token is not consumed.
+- JWKS requests had no practical timeout (library default 30 s). New option `jwt.jwksTimeoutMs` (default 5000, 100 to 30000).
+- `@Resource` with an invalid `source` is denied; loader/resolver results that are not objects are denied (403).
+- A custom strategy registration without `authenticate()` now stops startup.
+- An unregistered strategy name in `@UseStrategy` is logged and answered `401`.
 
 ### Added
-- `getProviderCredentials()` (main entry point and `/extension`).
-- `generateSecret()` (256-bit CSPRNG secret).
 
-
-## 1.0.0 (first release)
-
-Neiore Community.
-
-- `AuthModule.forRoot` / `forRootAsync` with runtime-evaluated global guards.
-- JWT (HS/RS/ES/PS, JWKS), refresh tokens with absolute session lifetime, rotation, reuse detection and revocation through an optional `RefreshTokenStore`.
-- Google, Facebook and X login; custom Passport strategies, including `factory` registrations that receive the shared user resolver and state-cookie options.
-- `@neiore/core/extension`: the supported surface used by the commercial editions.
-- Fail-closed authorization: roles, permissions, CASL with resource loaders, policies, tenancy, per-request per-user ability cache.
-- Server-side OAuth state store (`authentication.stateStore`) with atomic single use, browser binding, expiry and bounds; in-memory and Redis backends.
-- Tenant-aware resource loading: trusted tenant passed to loaders/resolvers, tenant ownership enforced on loaded entities, request input rejected as a resource unless explicitly allowed, tenant derived from the authenticated user when no resolver is configured.
-- Passport isolation: strategies live on a per-module Passport instance (no global singleton), removed on application shutdown; `NeiorePassportStrategy` for custom strategy classes.
-- Startup configuration validation (weak secrets, insecure JWKS URI, callback URLs, mandatory issuer/audience with JWKS).
-- Generic OAuth 2.0 and OpenID Connect are part of the commercial editions.
+- `@Resource({ optional: true })`.
+- Server-side redaction of JWTs, bearer values, private keys and credential-like key/value pairs in failure logs.
+- Documentation set under `docs/` and `SECURITY.md`.
+- Test suites: JWKS lifecycle, refresh-token lifecycle and concurrency, strategy registration and dependency injection, `UserResolver`, fail-closed authorization, resource resolution and error propagation, JWT claim hardening; clean-consumer verification (`test:consumer`) for npm and pnpm, and an ESM check (`test:consumer:esm`).
+- Package metadata (`repository`, `homepage`, `bugs`).

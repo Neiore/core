@@ -9,11 +9,11 @@ import {
 import * as jwt from 'jsonwebtoken';
 import { randomUUID } from 'crypto';
 import { ModuleRef } from '@nestjs/core';
-import { AUTH_MODULE_CONFIG } from '../common/constants';
+import { NEIORE_MODULE_CONFIG } from '../common/constants';
 import { JwtPayload, RefreshTokenStore } from '../common/types/auth.types';
 import { resolveInstance } from '../common/utils/di.util';
 import { parseDurationSeconds } from '../common/utils/duration.util';
-import { SYMMETRIC_ALGORITHMS, ValidatedAuthModuleConfig } from '../config/configuration';
+import { SYMMETRIC_ALGORITHMS, ValidatedNeioreModuleConfig } from '../config/configuration';
 
 export interface TokenPair {
   accessToken: string;
@@ -43,14 +43,14 @@ interface RefreshSession {
 const REFRESH_ALGORITHM: jwt.Algorithm = 'HS256';
 
 /**
- * AuthService - token issuing and verification helpers.
+ * NeioreAuthService - token issuing and verification helpers.
  */
 @Injectable()
-export class AuthService implements OnModuleInit {
+export class NeioreAuthService implements OnModuleInit {
   private refreshTokenStore?: RefreshTokenStore;
 
   constructor(
-    @Inject(AUTH_MODULE_CONFIG) private readonly config: ValidatedAuthModuleConfig,
+    @Inject(NEIORE_MODULE_CONFIG) private readonly config: ValidatedNeioreModuleConfig,
     @Optional() private readonly moduleRef?: ModuleRef,
   ) {
     const configured = config.authentication.refreshTokenStore;
@@ -98,7 +98,7 @@ export class AuthService implements OnModuleInit {
       : 'stateless';
   }
 
-  getConfig(): ValidatedAuthModuleConfig {
+  getConfig(): ValidatedNeioreModuleConfig {
     return this.config;
   }
 
@@ -191,7 +191,13 @@ export class AuthService implements OnModuleInit {
         { ...base, algorithm: REFRESH_ALGORITHM },
       );
       if (this.refreshTokenStore) {
-        await this.refreshTokenStore.store(tokenId, String(claims.sub), exp, current.familyId);
+        try {
+          await this.refreshTokenStore.store(tokenId, String(claims.sub), exp, current.familyId);
+        } catch {
+          // Fail closed: a refresh token that could not be registered is never handed out, and the
+          // store's error (connection details, SQL...) is not forwarded.
+          throw new ServiceUnavailableException('Refresh token store is unavailable');
+        }
       }
     }
 
@@ -278,7 +284,8 @@ export class AuthService implements OnModuleInit {
     if (!store) return;
     try {
       const issued = pair.refreshToken
-        ? (jwt.decode(pair.refreshToken) as jwt.JwtPayload | null)
+        ? // nosemgrep: neiore.jwt-no-none-algorithm -- reads the id of a token this service has just signed, only to revoke it; never used to authenticate
+          (jwt.decode(pair.refreshToken) as jwt.JwtPayload | null)
         : null;
       if (issued?.jti) await store.revoke(issued.jti, String(claims.sub));
       if (
@@ -293,7 +300,7 @@ export class AuthService implements OnModuleInit {
     }
   }
 
-  /** Revoke a refresh token when a persistence adapter is configured. */
+  /** Revoke a refresh token when a refresh-token store is configured. */
   async revokeRefreshToken(token: string): Promise<void> {
     const claims = await this.verifyRefreshToken(token);
     if (!this.refreshTokenStore) {
@@ -302,7 +309,12 @@ export class AuthService implements OnModuleInit {
     if (typeof claims.jti !== 'string' || !claims.jti) {
       throw new UnauthorizedException('Refresh token is missing its token identifier');
     }
-    await this.refreshTokenStore.revoke(claims.jti, claims.sub);
+    try {
+      await this.refreshTokenStore.revoke(claims.jti, claims.sub);
+    } catch {
+      // Revocation must never look successful when it was not; the store error stays server-side.
+      throw new ServiceUnavailableException('Refresh token store is unavailable');
+    }
   }
 
   private cleanPayload(payload: JwtPayload): Record<string, unknown> {

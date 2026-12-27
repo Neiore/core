@@ -2,7 +2,7 @@ import { ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { IS_PUBLIC_KEY } from '../../common/decorators/public.decorator';
 import { validateConfig } from '../../config/configuration';
-import { AuthGuard, GlobalAuthGuard } from './auth.guard';
+import { NeioreAuthGuard, GlobalAuthGuard } from './auth.guard';
 
 function context(): ExecutionContext {
   return {
@@ -11,12 +11,12 @@ function context(): ExecutionContext {
   } as unknown as ExecutionContext;
 }
 
-describe('AuthGuard public and global behavior', () => {
+describe('NeioreAuthGuard public and global behavior', () => {
   it('skips a public route without an explicitly selected strategy', async () => {
     const reflector = {
       getAllAndOverride: jest.fn((key: string) => (key === IS_PUBLIC_KEY ? true : undefined)),
     } as unknown as Reflector;
-    const guard = new AuthGuard(reflector, validateConfig({}));
+    const guard = new NeioreAuthGuard(reflector, validateConfig({}));
     await expect(guard.canActivate(context())).resolves.toBe(true);
   });
 

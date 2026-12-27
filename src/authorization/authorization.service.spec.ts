@@ -140,13 +140,13 @@ describe('AuthorizationService', () => {
       await expect(s.assertCan(user, 'read', 'Article')).resolves.toBeUndefined();
     });
 
-    it('caches the ability per request (and per tenant)', async () => {
+    it('caches the ability per request and per user', async () => {
       const s = await make();
       const request = {};
       await s.createAbility(user, { request });
       await s.createAbility(user, { request });
       expect(factory.createForUser).toHaveBeenCalledTimes(1);
-      await s.createAbility(user, { request, tenant: 'other' });
+      await s.createAbility({ ...user }, { request });
       expect(factory.createForUser).toHaveBeenCalledTimes(2);
       await s.createAbility(user, { request: {} });
       expect(factory.createForUser).toHaveBeenCalledTimes(3);
@@ -160,15 +160,15 @@ describe('AuthorizationService', () => {
       expect(factory.createForUser).not.toHaveBeenCalled();
     });
 
-    it('passes the tenant and request to the factory', async () => {
+    it('passes the request to the factory', async () => {
       const s = await make();
       const request = {};
-      await s.createAbility(user, { request, tenant: 't1' });
-      expect(factory.createForUser).toHaveBeenCalledWith(user, { request, tenant: 't1' });
+      await s.createAbility(user, { request });
+      expect(factory.createForUser).toHaveBeenCalledWith(user, { request });
     });
   });
 
-  describe('policies & tenancy', () => {
+  describe('policies', () => {
     it('evaluates policy instances and classes, requiring a strict true', async () => {
       const s = await make();
       class Yes {
@@ -185,20 +185,6 @@ describe('AuthorizationService', () => {
       expect(await s.evaluatePolicy(Yes, ctx())).toBe(true);
       expect(await s.evaluatePolicy(Truthy, ctx())).toBe(false);
       await expect(s.evaluatePolicy({} as never, ctx())).rejects.toThrow('evaluate');
-    });
-
-    it('resolves tenants from classes, instances and functions', async () => {
-      class R {
-        resolve(req: any) {
-          return req.t;
-        }
-      }
-      for (const resolver of [R, new R(), (req: any) => req.t]) {
-        const s = await make({ tenancy: { enabled: true, resolver } });
-        expect(await s.resolveTenant({ t: 'acme' })).toBe('acme');
-        expect(await s.resolveTenant({ t: '' })).toBeUndefined();
-      }
-      expect(await (await make()).resolveTenant({ t: 'x' })).toBeUndefined();
     });
   });
 });

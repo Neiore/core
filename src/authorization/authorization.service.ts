@@ -10,14 +10,13 @@ import {
 } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { AnyAbility, createMongoAbility, subject as caslSubject } from '@casl/ability';
-import { AUTH_MODULE_CONFIG } from '../common/constants';
-import { ValidatedAuthModuleConfig } from '../config/configuration';
+import { NEIORE_MODULE_CONFIG } from '../common/constants';
+import { ValidatedNeioreModuleConfig } from '../config/configuration';
 import {
   AuthorizationContext,
   AuthorizationMode,
   AuthorizationOptions,
   AuthorizationRule,
-  AuthRequest,
   ClassType,
 } from '../common/types/auth.types';
 import { claimList } from '../common/utils/claims.util';
@@ -31,7 +30,6 @@ import {
   ResourceLoader,
   ResourceLoadContext,
   ResourceResolver,
-  TenantResolver,
 } from './authorization.types';
 import { ResourceOptions } from './decorators/resource';
 import { InsufficientPermissionsException } from '../common/errors/auth.errors';
@@ -40,23 +38,19 @@ type SubjectType = string | ClassType;
 
 /**
  * AuthorizationService - centralized authorization logic (roles, permissions, CASL, policies,
- * conditions, tenancy). Everything fails closed: incomplete rules and missing data deny access.
+ * conditions). Everything fails closed: incomplete rules and missing data deny access.
  */
 @Injectable()
 export class AuthorizationService implements OnModuleInit {
   private readonly logger = new Logger(AuthorizationService.name);
   private abilityFactory?: AbilityFactory;
-  private tenantResolver?: TenantResolver;
   private readonly instances = new Map<unknown, unknown>();
-  // request -> tenant -> user object -> ability. The user is part of the key so an ability built
-  // for one user is never returned for another user within the same request.
-  private readonly abilityCache = new WeakMap<
-    object,
-    Map<string, WeakMap<object, Promise<AnyAbility>>>
-  >();
+  // request -> user object -> ability. The user is part of the key so an ability built for one user
+  // is never returned for another user within the same request.
+  private readonly abilityCache = new WeakMap<object, WeakMap<object, Promise<AnyAbility>>>();
 
   constructor(
-    @Inject(AUTH_MODULE_CONFIG) private readonly config: ValidatedAuthModuleConfig,
+    @Inject(NEIORE_MODULE_CONFIG) private readonly config: ValidatedNeioreModuleConfig,
     private readonly moduleRef: ModuleRef,
   ) {}
 
@@ -66,19 +60,12 @@ export class AuthorizationService implements OnModuleInit {
       this.abilityFactory = await resolveInstance<AbilityFactory>(
         this.moduleRef,
         authz.abilityFactory,
+        'authorization.abilityFactory',
       );
     } else if (authz.enabled && authz.mode === AuthorizationMode.CASL) {
       this.logger.warn(
         'No abilityFactory configured: CASL checks (action/subject, @CheckAbility) will always deny.',
       );
-    }
-
-    const resolver = authz.tenancy?.enabled ? authz.tenancy.resolver : undefined;
-    if (resolver) {
-      this.tenantResolver =
-        typeof resolver === 'function' && !this.isClass(resolver)
-          ? { resolve: resolver as TenantResolver['resolve'] }
-          : await resolveInstance<TenantResolver>(this.moduleRef, resolver as Type<TenantResolver>);
     }
   }
 
@@ -88,12 +75,9 @@ export class AuthorizationService implements OnModuleInit {
    */
   async createAbility(user: unknown, context: AbilityContext = {}): Promise<AnyAbility> {
     const { request } = context;
-    const tenantKey = context.tenant ?? '';
     if (request && typeof request === 'object' && user !== null && typeof user === 'object') {
-      let perTenant = this.abilityCache.get(request);
-      if (!perTenant) this.abilityCache.set(request, (perTenant = new Map()));
-      let perUser = perTenant.get(tenantKey);
-      if (!perUser) perTenant.set(tenantKey, (perUser = new WeakMap()));
+      let perUser = this.abilityCache.get(request);
+      if (!perUser) this.abilityCache.set(request, (perUser = new WeakMap()));
       let pending = perUser.get(user);
       if (!pending) perUser.set(user, (pending = this.buildAbility(user, context)));
       return pending;
@@ -190,7 +174,6 @@ export class AuthorizationService implements OnModuleInit {
       if (rule.action === undefined || rule.subject === undefined) return false; // incomplete rule
       const ability = await this.createAbility(user, {
         request: context.request,
-        tenant: context.tenant,
       });
       if (!ability.can(rule.action, this.toSubject(rule.subject, context.resource))) return false;
     }
@@ -219,20 +202,13 @@ export class AuthorizationService implements OnModuleInit {
     return (await instance.evaluate(context)) === true;
   }
 
-  /** Resolve the current tenant (undefined when tenancy is disabled or nothing is found). */
-  async resolveTenant(request: AuthRequest): Promise<string | undefined> {
-    if (!this.tenantResolver) return undefined;
-    const tenant = await this.tenantResolver.resolve(request);
-    return tenant === undefined || tenant === null || tenant === '' ? undefined : String(tenant);
-  }
-
   /**
    * Obtain the resource described by @Resource().
    *
-   * Fails closed: a request-supplied value without a trusted loader is rejected (unless explicitly
-   * allowed), loaders and resolvers receive the trusted tenant, and with tenancy enabled an entity
-   * must belong to the current tenant. A foreign tenant's entity is reported as "not found" so its
-   * existence is not revealed.
+   * A resource is required by default: a loader or resolver that finds nothing, or a request that
+   * does not carry the identifier, is a 404 and the handler never runs. With `optional: true` the
+   * missing resource is `null` and the rules decide (a rule that needs the entity denies). A
+   * request-supplied value without a trusted loader is rejected unless explicitly allowed.
    */
   async resolveResource(
     options: ResourceOptions | undefined,
@@ -241,23 +217,37 @@ export class AuthorizationService implements OnModuleInit {
   ): Promise<unknown> {
     if (!options) return null;
 
+    const missing = (): null => {
+      if (options.optional === true) return null;
+      throw new NotFoundException('Resource not found');
+    };
+
     if ('resolver' in options) {
       const resolver = await this.instanceOf<ResourceResolver>(options.resolver);
       const entity = (await resolver.resolve(context, trusted)) ?? null;
-      return this.enforceTenant(entity, options, trusted.tenant);
+      if (entity === null) return missing();
+      this.assertResourceShape(entity, context);
+      return entity;
     }
 
+    if (!['params', 'body', 'query'].includes(options.source)) {
+      this.logger.error(
+        `@Resource on ${context.getClass().name}.${context.getHandler().name} has an invalid ` +
+          '"source" (expected params, body or query) and no resolver: access is denied.',
+      );
+      throw new ForbiddenException('Access denied');
+    }
     const request = context.switchToHttp().getRequest();
     const source = request[options.source];
     const value = options.property ? source?.[options.property] : source;
-    if (value === undefined || value === null) return null;
+    if (value === undefined || value === null) return missing();
 
     if (options.loader) {
       const loader = await this.instanceOf<ResourceLoader>(options.loader);
       const entity = await loader.load(value, context, trusted);
-      if (entity === null || entity === undefined)
-        throw new NotFoundException('Resource not found');
-      return this.enforceTenant(entity, options, trusted.tenant);
+      if (entity === null || entity === undefined) return missing();
+      this.assertResourceShape(entity, context);
+      return entity;
     }
     if (options.allowUntrustedInput !== true) {
       this.logger.error(
@@ -270,27 +260,14 @@ export class AuthorizationService implements OnModuleInit {
     return options.property ? { [options.property]: value } : value;
   }
 
-  private enforceTenant(
-    entity: unknown,
-    options: { tenantScoped?: boolean; tenantProperty?: string },
-    tenant: string | undefined,
-  ): unknown {
-    const tenancy = this.config.authorization.tenancy;
-    if (!tenancy?.enabled || options.tenantScoped === false) return entity;
-    if (entity === null || typeof entity !== 'object') return entity;
-
-    const property =
-      options.tenantProperty ?? tenancy.resourceProperty ?? tenancy.userProperty ?? 'tenantId';
-    const owner = getPath(entity, property);
-    if (owner === undefined || owner === null || owner === '' || !tenant) {
-      this.logger.error(
-        `Resource has no "${property}" tenant owner while tenancy is enabled: access is denied. ` +
-          'Expose the owning tenant on the entity or set tenantScoped: false for shared resources.',
-      );
-      throw new ForbiddenException('Access denied');
-    }
-    if (String(owner) !== tenant) throw new NotFoundException('Resource not found');
-    return entity;
+  /** A loader/resolver must produce an object (or nothing). Anything else is a defect: deny. */
+  private assertResourceShape(entity: unknown, context: ExecutionContext): void {
+    if (entity === null || (typeof entity === 'object' && !Array.isArray(entity))) return;
+    this.logger.error(
+      `The resource loader/resolver of ${context.getClass().name}.${context.getHandler().name} ` +
+        'returned a value that is not an object: access is denied.',
+    );
+    throw new ForbiddenException('Access denied');
   }
 
   /** Build the CASL subject for a rule: the tagged resource when available, otherwise the type. */
@@ -305,16 +282,13 @@ export class AuthorizationService implements OnModuleInit {
     return caslSubject(type, copy);
   }
 
-  private isClass(value: unknown): boolean {
-    return (
-      typeof value === 'function' && /^class[\s{]/.test(Function.prototype.toString.call(value))
-    );
-  }
-
   private async instanceOf<T>(ref: unknown): Promise<T> {
     if (typeof ref !== 'function') return ref as T;
     if (!this.instances.has(ref)) {
-      this.instances.set(ref, await resolveInstance(this.moduleRef, ref as Type<T>));
+      this.instances.set(
+        ref,
+        await resolveInstance(this.moduleRef, ref as Type<T>, 'authorization component'),
+      );
     }
     return this.instances.get(ref) as T;
   }

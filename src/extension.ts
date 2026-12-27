@@ -1,22 +1,20 @@
 /**
  * @neiore/core/extension
  *
- * Supported extension surface for provider packages (for example the commercial Professional and
- * Enterprise editions). It exposes the building blocks of the Community authentication path so an
- * extension reuses the single authoritative implementation instead of duplicating it:
+ * Supported building blocks for writing your own Passport strategies against the Neiore
+ * authentication path, so a custom strategy reuses the single authoritative implementation:
  *
- *  - register strategies through `authentication.strategies` with a `factory`;
- *  - build the normalized identity and run the application's `UserResolver`.
+ *  - `NeiorePassportStrategy`: the base class that wires a Passport strategy to the module;
+ *  - `finalizeIdentity`: runs the application's `UserResolver` on the identity your strategy produced;
+ *  - `asStrategyOptions` and `claimList`: small typing and claim-normalisation helpers.
+ *
+ * Neiore does not authenticate against external identity providers itself: your application
+ * (or a Passport strategy you choose) authenticates the identity and hands it over.
  *
  * Everything here follows semver together with the main entry point.
  */
 export { NeiorePassportStrategy } from './authentication/strategies/common/passport-strategy';
-export {
-  buildOAuthIdentity,
-  finalizeIdentity,
-  fetchJsonProfile,
-  getProviderCredentials,
-} from './authentication/strategies/common/identity';
+export { finalizeIdentity } from './authentication/strategies/common/identity';
 export { asStrategyOptions } from './authentication/strategies/common/strategy-options';
 export { claimList } from './common/utils/claims.util';
 export {
@@ -25,4 +23,4 @@ export {
   PassportStrategyLike,
   UserResolver,
 } from './authentication/authentication.types';
-export { AuthenticatedUser, OAuthProfile } from './common/types/auth.types';
+export { AuthenticatedUser } from './common/types/auth.types';

@@ -3,8 +3,8 @@ import { AuthorizationService } from './authorization.service';
 
 /**
  * AuthorizationModule - CASL-based authorization services.
- * It reads the validated configuration from the global AUTH_MODULE_CONFIG provider exported by
- * AuthModule, so it is not meant to be imported on its own.
+ * It reads the validated configuration from the global NEIORE_MODULE_CONFIG provider exported by
+ * NeioreModule, so it is not meant to be imported on its own.
  */
 @Module({
   providers: [AuthorizationService],

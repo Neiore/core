@@ -5,7 +5,7 @@ import { AuthenticatedUser } from '../common/types/auth.types';
  * User resolver interface.
  *
  * Applications implement this to turn the normalized identity produced by a strategy
- * (`{ id, email, name, provider, profile, ... }` or the verified JWT claims) into their own user
+ * (the verified JWT claims, or whatever identity your own strategy produced) into their own user
  * (typically by loading or creating it in the database). Returning `null` rejects the login.
  */
 export interface UserResolver<TIdentity = AuthenticatedUser, TUser = AuthenticatedUser> {
@@ -25,9 +25,10 @@ export interface StrategyFactoryContext {
 
 /**
  * Custom strategy registration. Provide exactly one of:
- *  - `strategy`: a Passport strategy instance, or a class (instantiated with DI);
- *  - `factory`: builds the strategy from the shared module context. This is the extension seam used
- *    by provider packages (for example the commercial Professional and Enterprise editions).
+ *  - `strategy`: a Passport strategy instance, or a class. A class is resolved from the application's
+ *    dependency-injection container: register it in the `providers` of one of your modules and it
+ *    can inject your own services. Dependencies are resolved by Nest, not by Neiore;
+ *  - `factory`: builds the strategy yourself from the shared module context.
  */
 export type CustomStrategyRegistration =
   | {
