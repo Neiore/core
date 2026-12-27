@@ -27,6 +27,7 @@ jobs:
           node-version: 26
           cache: yarn
       - run: yarn install --frozen-lockfile
+      - run: yarn --cwd tools/lint install --frozen-lockfile
       - run: yarn typecheck && yarn test && yarn test:e2e && yarn build
       - name: semantic-release
         env:

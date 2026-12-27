@@ -1,4 +1,4 @@
 module.exports = {
   root: true,
-  extends: ['../../tools/lint/eslintrc.cjs'],
+  extends: ['./tools/lint/eslintrc.cjs'],
 };
