@@ -1,0 +1,7 @@
+
+blank_issues_enabled: false
+
+contact_links:
+  - name: Neiore Documentation
+    url: https://neiore.github.io/core/
+    about: Read the official documentation before opening an issue.

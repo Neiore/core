@@ -1,0 +1,11 @@
+title = "neiore"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Placeholder secrets in documentation examples and consumer test scripts"
+paths = [
+  '''^docs/''',
+  '''^scripts/consumer-app/''',
+]

@@ -1,0 +1,75 @@
+rules:
+  - id: neiore.no-dynamic-code-execution
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: Dynamic code execution (eval / new Function) is not allowed in library code.
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: new Function(...)
+  - id: neiore.no-child-process
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: Library code must not spawn processes.
+    pattern-either:
+      - pattern: require('child_process')
+      - pattern: require('node:child_process')
+      - pattern: import $X from 'child_process'
+      - pattern: import {...} from 'child_process'
+      - pattern: import {...} from 'node:child_process'
+    paths:
+      exclude: ['scripts/**', 'test/**', '**/*.spec.ts']
+  - id: neiore.jwt-no-ignore-expiration
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: Expiry checks must never be disabled.
+    pattern-either:
+      - pattern: '{..., ignoreExpiration: true, ...}'
+      - pattern: '{..., ignoreNotBefore: true, ...}'
+    paths:
+      exclude: ['test/**', '**/*.spec.ts']
+  - id: neiore.jwt-no-none-algorithm
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: The "none" algorithm must never be allowed.
+    pattern-either:
+      - pattern: "{..., algorithms: [..., 'none', ...], ...}"
+      - pattern: jwt.decode(...)
+    paths:
+      exclude: ['test/**', '**/*.spec.ts']
+  - id: neiore.no-weak-hash
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: Weak hash algorithm.
+    pattern-either:
+      - pattern: createHash('md5')
+      - pattern: createHash('sha1')
+  - id: neiore.no-insecure-random
+    languages: [typescript, javascript]
+    severity: WARNING
+    message: Math.random must not be used for security values; use crypto.
+    pattern: Math.random()
+    paths:
+      exclude: ['test/**', '**/*.spec.ts']
+  - id: neiore.no-tls-verification-disabled
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: TLS verification must not be disabled.
+    pattern-either:
+      - pattern: '{..., rejectUnauthorized: false, ...}'
+      - pattern: process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0'
+  - id: neiore.no-console-in-library
+    languages: [typescript, javascript]
+    severity: WARNING
+    message: Use the Nest Logger (with redaction) instead of console in library code.
+    pattern: console.$FN(...)
+    paths:
+      exclude: ['scripts/**', 'test/**', '**/*.spec.ts']
+  - id: neiore.no-non-constant-time-secret-compare
+    languages: [typescript, javascript]
+    severity: WARNING
+    message: Compare secrets/tokens with crypto.timingSafeEqual.
+    pattern-either:
+      - pattern: $X.secret === $Y
+      - pattern: $X.token === $Y
+    paths:
+      exclude: ['test/**', '**/*.spec.ts']

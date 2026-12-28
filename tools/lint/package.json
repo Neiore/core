@@ -1,0 +1,15 @@
+{
+  "name": "neiore-lint-toolchain",
+  "private": true,
+  "description": "ESLint toolchain, installed separately from the workspaces. typescript-eslint still needs the classic TypeScript JS API, which TypeScript 7 does not ship, so it runs against the official @typescript/typescript6 API package. Everything that compiles code (tsc, build, typecheck) uses TypeScript 7.",
+  "engines": { "node": ">=26" },
+  "dependencies": {
+    "@typescript-eslint/eslint-plugin": "^8.50.0",
+    "@typescript-eslint/parser": "^8.50.0",
+    "eslint": "^8.57.1",
+    "eslint-config-prettier": "^9.1.0",
+    "eslint-plugin-prettier": "^5.2.0",
+    "prettier": "3.9.10",
+    "typescript": "npm:@typescript/typescript6@6.0.2"
+  }
+}
